@@ -378,6 +378,14 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--mute
       <summary>Шугамын өнгө, зузаан, тохиргоо</summary>
       <div class="pbody">
         <div class="field"><label>Шугамын өнгө</label><div class="swatches" id="swatches"></div></div>
+        <div class="field"><label>Торны өнгө</label><div class="swatches" id="gswatches"></div></div>
+        <div class="field"><label>Торны нүдний хэмжээ</label>
+          <div class="chips" id="gsChips">
+            <button type="button" class="chip" data-gs="30" aria-pressed="false">Том</button>
+            <button type="button" class="chip" data-gs="20" aria-pressed="true">Дунд</button>
+            <button type="button" class="chip" data-gs="10" aria-pressed="false">Жижиг</button>
+          </div>
+        </div>
         <div class="field"><label>Шугамын зузаан</label>
           <div class="chips" id="lwChips">
             <button type="button" class="chip" data-lw="0.25" aria-pressed="false">Хэт нарийн</button>
@@ -390,15 +398,8 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--mute
           <div class="chips" role="group" aria-label="Шугам харуулах">
             <button type="button" class="chip" data-toggle="center" aria-pressed="true">Төв шугам</button>
             <button type="button" class="chip" data-toggle="lines" aria-pressed="true">Мөр, аарцгийн шугам</button>
-            <button type="button" class="chip" data-toggle="grid" aria-pressed="true">Тор</button>
+            <button type="button" class="chip" data-toggle="grid" aria-pressed="false">Тор</button>
             <button type="button" class="chip" data-toggle="auto" aria-pressed="true">Зураг ормогц автомат илрүүлэх</button>
-          </div>
-        </div>
-        <div class="field"><label>Торын нягт</label>
-          <div class="chips" id="gsChips" role="group" aria-label="Торын нягт">
-            <button type="button" class="chip" data-gs="30" aria-pressed="false">Сийрэг</button>
-            <button type="button" class="chip" data-gs="20" aria-pressed="true">Дунд</button>
-            <button type="button" class="chip" data-gs="10" aria-pressed="false">Нягт</button>
           </div>
         </div>
         <button type="button" class="btn btn-line btn-sm" data-action="reset"><span class="ico" data-icon="reset"></span>Цэгүүдийг анхны байрлалд буцаах</button>
@@ -535,12 +536,12 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--mute
   function mkView(view){return {photo:null,facing:'right',pts:sampleDefaults(view,'right')}}
   function mkViews(){return {front:mkView('front'),back:mkView('back'),side:mkView('side')}}
 
-  var S={screen:'home',view:'front',sample:false,height:'',sel:'sA',step:0.4,loupe:null,lc:'#EBCB8A',lw:0.5,gs:20,zoom:{s:1,x:0,y:0},pendingDetect:null,
+  var S={screen:'home',view:'front',sample:false,height:'',sel:'sA',step:0.4,loupe:null,lc:'#EBCB8A',lw:0.5,gc:'#000000',gs:20,zoom:{s:1,x:0,y:0},pendingDetect:null,
     id:null,dirty:false,savedAt:null,list:[],q:'',persist:true,
     show:{center:true,lines:true,grid:true,auto:true},v:mkViews()};
   var SWATCHES=[['#EBCB8A','Алт'],['#FFFFFF','Цагаан'],['#5CE1E6','Цэнхэр'],['#8BFF5A','Ногоон'],['#FF5C9A','Ягаан'],['#FF4D4D','Улаан'],['#000000','Хар']];
-  function loadPrefs(){try{var p=JSON.parse(localStorage.getItem('bss-prefs')||'{}');if(p.lc)S.lc=p.lc;if(p.lw2)S.lw=p.lw;if(p.show)for(var k in p.show)S.show[k]=p.show[k];if(p.gv===2){if(p.gs)S.gs=p.gs}else S.show.grid=true}catch(e){}}
-  function savePrefs(){try{localStorage.setItem('bss-prefs',JSON.stringify({lc:S.lc,lw:S.lw,lw2:1,gs:S.gs,gv:2,show:S.show}))}catch(e){}}
+  function loadPrefs(){try{var p=JSON.parse(localStorage.getItem('bss-prefs')||'{}');if(p.lc)S.lc=p.lc;if(p.gc)S.gc=p.gc;if(p.gs)S.gs=p.gs;if(p.lw2)S.lw=p.lw;if(p.show)for(var k in p.show)S.show[k]=p.show[k]}catch(e){}}
+  function savePrefs(){try{localStorage.setItem('bss-prefs',JSON.stringify({gc:S.gc,gs:S.gs,lc:S.lc,lw:S.lw,lw2:1,show:S.show}))}catch(e){}}
   loadPrefs();
   function defaultsFor(view){
     var v=S.v[view];
@@ -662,21 +663,19 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--mute
     m+='<path d="M'+(lx-12)+' '+ly+'h8M'+(lx+4)+' '+ly+'h8M'+lx+' '+(ly-12)+'v8M'+lx+' '+(ly+4)+'v8" stroke="'+S.lc+'" stroke-width="1"/>';
     return '<g transform="translate('+z.x+' '+z.y+') scale('+u+')">'+m+'</g>';
   }
-  /* Нарийвчилсан тор: төвөөс (x=150, y=200) тэгш хэмтэй, 5 нүд тутамд тодруулсан шугамтай.
-     Тор нь зурагтай хамт хэмжээ нь өөрчлөгдөнө, шугамын өнгө нь сонгосон өнгийг дагана. */
-  function gridMarkup(u,stat){
-    var gs=stat?Math.max(S.gs,20):S.gs,mi='',ma='',n,t,hx=Math.floor(150/gs),hy=Math.floor(200/gs),C=S.lc;
-    for(n=-hx;n<=hx;n++){t='M'+(150+n*gs)+' 0V400';if(n%5===0) ma+=t; else mi+=t}
-    for(n=-hy;n<=hy;n++){t='M0 '+(200+n*gs)+'H300';if(n%5===0) ma+=t; else mi+=t}
-    return '<path d="'+mi+'" fill="none" stroke="'+C+'" stroke-opacity=".3" stroke-width="'+(stat?.9:.4*u)+'"/>'+
-           '<path d="'+ma+'" fill="none" stroke="'+C+'" stroke-opacity=".6" stroke-width="'+(stat?1.5:.8*u)+'"/>';
+  /* square cells; one vertical line always sits on the centre line; colour is separate from the line colour */
+  function gridMarkup(x0,u){
+    var c=S.gs,d='',i;
+    for(i=x0%c;i<=300;i+=c) d+='M'+i+' 0V400';
+    for(i=c;i<400;i+=c) d+='M0 '+i+'H300';
+    return '<path d="'+d+'" fill="none" pointer-events="none" stroke="'+S.gc+'" stroke-opacity=".7" stroke-width="'+(.7*u)+'"/>';
   }
   function overlay(view,mode,u){
     u=u||1;
     var live=mode==='live',stat=mode==='static',p=S.v[view].pts,m='',i,C=S.lc;
     var W=stat?Math.max(S.lw,1.5):S.lw*u,Wg=W*.8,D=(4*u)+' '+(4*u);
     if(live&&S.zoom.s<=1.001) m+=CORNERS;
-    if(S.show.grid&&mode!=='lines') m+=gridMarkup(u,stat);
+    if(S.show.grid&&mode!=='lines') m+=gridMarkup(view==='side'?p.ank[0]:p.cx,u);
     if(view==='side'){
       var ax=p.ank[0];
       if(S.show.center){
@@ -780,9 +779,14 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--mute
     if(!sw.firstChild) sw.innerHTML=SWATCHES.map(function(c){
       return '<button type="button" class="sw" data-lc="'+c[0]+'" aria-label="'+c[1]+'" style="background:'+c[0]+'"></button>';
     }).join('');
+    var gsw=$('#gswatches');
+    if(!gsw.firstChild) gsw.innerHTML=SWATCHES.map(function(c){
+      return '<button type="button" class="sw" data-gc="'+c[0]+'" aria-label="'+c[1]+'" style="background:'+c[0]+'"></button>';
+    }).join('');
+    $$('[data-gc]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.gc===S.gc))});
+    $$('[data-gs]').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.gs===S.gs))});
     $$('[data-lc]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.lc===S.lc))});
     $$('[data-lw]').forEach(function(b){b.setAttribute('aria-pressed',String(parseFloat(b.dataset.lw)===S.lw))});
-    $$('[data-gs]').forEach(function(b){b.setAttribute('aria-pressed',String(parseInt(b.dataset.gs,10)===S.gs))});
   }
   function renderNudge(){
     ensureSel();
@@ -1199,10 +1203,11 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--mute
     }catch(_){fallback()}
   }
   document.addEventListener('click',function(e){
-    var b=e.target.closest('[data-action],[data-view],[data-facing],[data-toggle],[data-go],[data-step],[data-open],[data-del],[data-lc],[data-lw],[data-gs],[data-zoom]');if(!b) return;
+    var b=e.target.closest('[data-action],[data-view],[data-facing],[data-toggle],[data-go],[data-step],[data-open],[data-del],[data-lc],[data-lw],[data-gc],[data-gs],[data-zoom]');if(!b) return;
+    if(b.dataset.gc){S.gc=b.dataset.gc;savePrefs();renderSettings();renderOverlay();return}
+    if(b.dataset.gs){S.gs=+b.dataset.gs;savePrefs();renderSettings();renderOverlay();return}
     if(b.dataset.lc){S.lc=b.dataset.lc;savePrefs();renderSettings();renderOverlay();return}
     if(b.dataset.lw){S.lw=parseFloat(b.dataset.lw);savePrefs();renderSettings();renderOverlay();return}
-    if(b.dataset.gs){S.gs=parseInt(b.dataset.gs,10);savePrefs();renderSettings();renderOverlay();return}
     if(b.dataset.zoom){zoomBtn(b.dataset.zoom);return}
     if(b.dataset.view){S.view=b.dataset.view;resetZoom();if(S.screen==='scan') renderScan(); else renderSegs();return}
     if(b.dataset.facing){
